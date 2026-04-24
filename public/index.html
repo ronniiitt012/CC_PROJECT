@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Personalized News Feed Ranking System</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f8f9fa;
+      --surface: #ffffff;
+      --surface2: #f1f3f5;
+      --border: rgba(0,0,0,0.1);
+      --border2: rgba(0,0,0,0.18);
+      --text: #1a1a2e;
+      --text2: #555;
+      --text3: #888;
+      --info-bg: #e8f4fd;
+      --info-fg: #0c5fa5;
+      --info-border: #b5d4f4;
+      --success-bg: #e6f7ee;
+      --success-fg: #166534;
+      --success-border: #9fe1cb;
+      --warn-bg: #fff8e1;
+      --warn-fg: #854f0b;
+      --warn-border: #fac775;
+      --radius: 8px;
+      --radius-lg: 12px;
+      --font: 'Segoe UI', system-ui, sans-serif;
+      --mono: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1117;
+        --surface: #1a1d27;
+        --surface2: #242736;
+        --border: rgba(255,255,255,0.1);
+        --border2: rgba(255,255,255,0.2);
+        --text: #e8eaf0;
+        --text2: #aab;
+        --text3: #667;
+        --info-bg: #0c2340;
+        --info-fg: #85b7eb;
+        --info-border: #185fa5;
+        --success-bg: #0a2318;
+        --success-fg: #5dcaa5;
+        --success-border: #0f6e56;
+        --warn-bg: #2a1a00;
+        --warn-fg: #ef9f27;
+        --warn-border: #854f0b;
+      }
+    }
+
+    body {
+      font-family: var(--font);
+      font-size: 14px;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 0;
+    }
+
+    /* ── Header ── */
+    .header {
+      background: var(--surface);
+      border-bottom: 0.5px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .header-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .header-sub {
+      font-size: 12px;
+      color: var(--text3);
+      margin-top: 2px;
+    }
+    .header-badge {
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      background: var(--info-bg);
+      color: var(--info-fg);
+      border: 0.5px solid var(--info-border);
+    }
+
+    /* ── Layout ── */
+    .layout {
+      display: grid;
+      grid-template-columns: 260px 1fr 280px;
+      gap: 0;
+      min-height: calc(100vh - 53px);
+    }
+
+    .sidebar-left {
+      border-right: 0.5px solid var(--border);
+      background: var(--surface);
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    .main-area {
+      padding: 16px;
+      overflow-y: auto;
+      background: var(--bg);
+    }
+
+    .sidebar-right {
+      border-left: 0.5px solid var(--border);
+      background: var(--surface);
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    /* ── Section ── */
+    .section {
+      margin-bottom: 20px;
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--text3);
+      margin-bottom: 10px;
+    }
+
+    /* ── Metrics ── */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .metric-card {
+      background: var(--surface2);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      text-align: center;
+    }
+    .metric-num {
+      font-size: 24px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1;
+    }
+    .metric-lbl {
+      font-size: 10px;
+      color: var(--text3);
+      margin-top: 3px;
+    }
+
+    /* ── Controls ── */
+    label.ctrl-label {
+      display: block;
+      font-size: 12px;
+      color: var(--text2);
+      margin-bottom: 4px;
+    }
+    input[type=range] {
+      width: 100%;
+      accent-color: var(--info-fg);
+      cursor: pointer;
+    }
+    select {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: var(--radius);
+      border: 0.5px solid var(--border2);
+      background: var(--surface2);
+      color: var(--text);
+      font-size: 12px;
+      font-family: var(--font);
+      cursor: pointer;
+      outline: none;
+    }
+    select:focus { border-color: var(--info-fg); }
+
+    .val-badge {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--info-fg);
+      min-width: 28px;
+      display: inline-block;
+    }
+
+    button {
+      cursor: pointer;
+      font-family: var(--font);
+      border-radius: var(--radius);
+      transition: all .15s;
+    }
+    .btn {
+      font-size: 12px;
+      padding: 6px 14px;
+      border: 0.5px solid var(--border2);
+      background: transparent;
+      color: var(--text);
+    }
+    .btn:hover { background: var(--surface2); }
+    .btn.primary {
+      background: var(--info-bg);
+      color: var(--info-fg);
+      border-color: var(--info-border);
+    }
+    .btn.primary:hover { opacity: .85; }
+    .btn.success {
+      background: var(--success-bg);
+      color: var(--success-fg);
+      border-color: var(--success-border);
+    }
+    .btn.warn {
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      border-color: var(--warn-border);
+    }
+    .btn-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    /* ── Tabs ── */
+    .tabs {
+      display: flex;
+      border-bottom: 0.5px solid var(--border);
+      margin-bottom: 14px;
+      gap: 0;
+    }
+    .tab {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 8px 14px;
+      border: none;
+      background: transparent;
+      color: var(--text3);
+      border-bottom: 2px solid transparent;
+      margin-bottom: -0.5px;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--info-fg); border-bottom-color: var(--info-fg); }
+
+    .view-panel { display: none; }
+    .view-panel.active { display: block; }
+
+    /* ── Article card ── */
+    .article-list { display: flex; flex-direction: column; gap: 8px; }
+    .article-card {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 12px 14px;
+      display: grid;
+      grid-template-columns: 30px 1fr auto;
+      gap: 10px;
+      align-items: center;
+      transition: border-color .15s, transform .1s;
+    }
+    .article-card:hover { border-color: var(--border2); transform: translateY(-1px); }
+    .article-card.rank-1 { border-color: var(--info-border); }
+
+    .rank-num {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text3);
+      text-align: center;
+      line-height: 1;
+    }
+    .rank-num.top { color: var(--info-fg); }
+
+    .art-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 5px;
+      line-height: 1.4;
+    }
+    .art-meta {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+      font-size: 11px;
+      color: var(--text3);
+    }
+
+    .cat-badge {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 20px;
+    }
+
+    .score-wrap { text-align: right; min-width: 80px; }
+    .score-num { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+    .score-bar-bg {
+      height: 4px;
+      background: var(--surface2);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+    .score-bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      background: var(--info-fg);
+      transition: width .5s ease;
+    }
+    .score-bar-fill.top { background: var(--success-fg); }
+
+    .like-btn {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 20px;
+      border: 0.5px solid var(--border2);
+      background: transparent;
+      color: var(--text3);
+    }
+    .like-btn:hover { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-border); }
+    .like-btn.liked { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-border); }
+
+    /* ── Heap viz ── */
+    .heap-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 6px;
+    }
+    .heap-node {
+      background: var(--surface2);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 10px;
+      font-size: 11px;
+    }
+    .heap-node.root {
+      background: var(--info-bg);
+      border-color: var(--info-border);
+    }
+    .hn-idx { font-size: 10px; color: var(--text3); margin-bottom: 2px; }
+    .hn-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 2px;
+    }
+    .hn-score { font-size: 12px; font-weight: 600; color: var(--info-fg); }
+
+    /* ── Complexity table ── */
+    .cplx-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .cplx-table th {
+      text-align: left;
+      padding: 7px 10px;
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--text3);
+      border-bottom: 0.5px solid var(--border);
+    }
+    .cplx-table td {
+      padding: 8px 10px;
+      border-bottom: 0.5px solid var(--border);
+      color: var(--text);
+    }
+    .cplx-table tr:last-child td { border-bottom: none; }
+    .mono {
+      font-family: var(--mono);
+      font-size: 11px;
+      background: var(--surface2);
+      padding: 2px 5px;
+      border-radius: 3px;
+      color: var(--text);
+    }
+    .good { color: #166534; }
+    .mid  { color: #854f0b; }
+    @media (prefers-color-scheme: dark) {
+      .good { color: #5dcaa5; }
+      .mid  { color: #ef9f27; }
+    }
+
+    /* ── Log ── */
+    .log-box {
+      background: var(--surface2);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text2);
+      line-height: 1.8;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+    .log-ok   { color: var(--success-fg); }
+    .log-info { color: var(--info-fg); }
+    .log-warn { color: var(--warn-fg); }
+
+    /* ── Formula box ── */
+    .formula-box {
+      background: var(--surface2);
+      border-left: 3px solid var(--info-fg);
+      padding: 10px 14px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text);
+      border-radius: 0 var(--radius) var(--radius) 0;
+      margin-bottom: 14px;
+      line-height: 1.6;
+    }
+
+    /* ── Pref sliders ── */
+    .pref-row {
+      display: grid;
+      grid-template-columns: 70px 1fr 36px;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .pref-label { font-size: 12px; color: var(--text2); }
+
+    /* ── Divider ── */
+    hr { border: none; border-top: 0.5px solid var(--border); margin: 14px 0; }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════ HEADER ═══════════════════ -->
+<header class="header">
+  <div>
+    <div class="header-title">Personalized News Feed Ranking System</div>
+    <div class="header-sub">Heap · Sorting · Greedy — scoring formula: 0.5×relevance + 0.3×popularity + 0.2×recency</div>
+  </div>
+  <span class="header-badge" id="algo-badge">Max-Heap active</span>
+</header>
+
+<!-- ═══════════════════ LAYOUT ═══════════════════ -->
+<div class="layout">
+
+  <!-- ── LEFT SIDEBAR ── -->
+  <aside class="sidebar-left">
+
+    <!-- Metrics -->
+    <div class="section">
+      <div class="section-title">Live metrics</div>
+      <div class="metrics-grid" id="metrics-grid"></div>
+    </div>
+
+    <hr>
+
+    <!-- Controls -->
+    <div class="section">
+      <div class="section-title">Controls</div>
+
+      <label class="ctrl-label">Algorithm</label>
+      <select id="algo-select" onchange="onAlgoChange()">
+        <option value="heap">Max-Heap (priority queue)</option>
+        <option value="sort">Array sort (TimSort)</option>
+        <option value="greedy">Greedy + diversity</option>
+      </select>
+
+      <div style="height:12px"></div>
+
+      <label class="ctrl-label">Category filter</label>
+      <select id="cat-filter" onchange="rerank()">
+        <option value="all">All categories</option>
+        <option value="tech">Tech</option>
+        <option value="sports">Sports</option>
+        <option value="politics">Politics</option>
+        <option value="science">Science</option>
+        <option value="finance">Finance</option>
+        <option value="health">Health</option>
+      </select>
+
+      <div style="height:12px"></div>
+
+      <label class="ctrl-label">
+        Top K: <span class="val-badge" id="k-val">5</span>
+      </label>
+      <input type="range" id="k-slider" min="1" max="12" value="5" step="1"
+             oninput="document.getElementById('k-val').textContent=this.value; rerank()">
+    </div>
+
+    <hr>
+
+    <!-- Score weights -->
+    <div class="section">
+      <div class="section-title">Score weights (auto-normalized)</div>
+      <label class="ctrl-label">Relevance <span class="val-badge" id="w-rel-out">0.50</span></label>
+      <input type="range" id="w-rel" min="0" max="1" step="0.05" value="0.5" oninput="updateWeights()">
+      <div style="height:8px"></div>
+      <label class="ctrl-label">Popularity <span class="val-badge" id="w-pop-out">0.30</span></label>
+      <input type="range" id="w-pop" min="0" max="1" step="0.05" value="0.3" oninput="updateWeights()">
+      <div style="height:8px"></div>
+      <label class="ctrl-label">Recency <span class="val-badge" id="w-rec-out">0.20</span></label>
+      <input type="range" id="w-rec" min="0" max="1" step="0.05" value="0.2" oninput="updateWeights()">
+    </div>
+
+    <hr>
+
+    <!-- Actions -->
+    <div class="section">
+      <div class="section-title">Actions</div>
+      <div class="btn-row">
+        <button class="btn primary" onclick="rerank()">Re-rank feed</button>
+        <button class="btn success" onclick="injectArticle()">+ Inject article</button>
+        <button class="btn warn" onclick="resetAll()">Reset</button>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ── MAIN AREA ── -->
+  <main class="main-area">
+
+    <div class="tabs" id="tabs">
+      <button class="tab active" onclick="switchView('feed',0)">Ranked feed</button>
+      <button class="tab" onclick="switchView('heap',1)">Heap view</button>
+      <button class="tab" onclick="switchView('complexity',2)">Complexity</button>
+      <button class="tab" onclick="switchView('log',3)">Exec log</button>
+    </div>
+
+    <!-- Feed view -->
+    <div class="view-panel active" id="view-feed">
+      <div class="article-list" id="article-list"></div>
+    </div>
+
+    <!-- Heap view -->
+    <div class="view-panel" id="view-heap">
+      <div class="formula-box">
+        Max-Heap property: data[parent] &gt;= data[child]<br>
+        Parent of index i = floor((i−1)/2)<br>
+        Children of i = 2i+1 (left), 2i+2 (right)
+      </div>
+      <div class="heap-grid" id="heap-grid"></div>
+    </div>
+
+    <!-- Complexity view -->
+    <div class="view-panel" id="view-complexity">
+      <table class="cplx-table">
+        <thead>
+          <tr>
+            <th>Algorithm</th>
+            <th>Build</th>
+            <th>Top-K extract</th>
+            <th>Insert</th>
+            <th>Update score</th>
+            <th>Best use-case</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Max-Heap</strong></td>
+            <td><span class="mono good">O(n)</span></td>
+            <td><span class="mono good">O(K log n)</span></td>
+            <td><span class="mono good">O(log n)</span></td>
+            <td><span class="mono good">O(log n)</span></td>
+            <td>Real-time streaming feeds</td>
+          </tr>
+          <tr>
+            <td><strong>Array Sort</strong></td>
+            <td><span class="mono mid">O(n log n)</span></td>
+            <td><span class="mono good">O(1)</span> after sort</td>
+            <td><span class="mono mid">O(n log n)</span></td>
+            <td><span class="mono mid">O(n log n)</span></td>
+            <td>Small static feeds</td>
+          </tr>
+          <tr>
+            <td><strong>Greedy</strong></td>
+            <td><span class="mono good">O(n)</span></td>
+            <td><span class="mono mid">O(K·n)</span></td>
+            <td><span class="mono good">O(1)</span></td>
+            <td><span class="mono good">O(1)</span></td>
+            <td>Diverse picks, cold-start</td>
+          </tr>
+        </tbody>
+      </table>
+      <div style="margin-top:20px">
+        <div class="section-title">Simulated timing — n articles, K=10 results</div>
+        <div style="position:relative;width:100%;height:220px">
+          <canvas id="timing-chart" role="img" aria-label="Bar chart comparing Heap, Sort, and Greedy algorithm timing at different feed sizes">Algorithm timing comparison across feed sizes</canvas>
+        </div>
+        <div style="display:flex;gap:16px;margin-top:8px;font-size:11px;color:var(--text3)">
+          <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:#378ADD;display:inline-block"></span>Heap</span>
+          <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:#1D9E75;display:inline-block"></span>Sort</span>
+          <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:#EF9F27;display:inline-block"></span>Greedy</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Log view -->
+    <div class="view-panel" id="view-log">
+      <div class="log-box" id="exec-log"></div>
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn" onclick="clearLog()">Clear log</button>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ── RIGHT SIDEBAR ── -->
+  <aside class="sidebar-right">
+
+    <div class="section">
+      <div class="section-title">User interest profile</div>
+      <div id="pref-sliders"></div>
+    </div>
+
+    <hr>
+
+    <div class="section">
+      <div class="section-title">Scoring formula</div>
+      <div class="formula-box">
+        score =<br>
+        &nbsp;&nbsp;(wRel × relevance)<br>
+        &nbsp;+ (wPop × popularity)<br>
+        &nbsp;+ (wRec × e<sup>−λt</sup>)<br><br>
+        λ = 0.05<br>
+        t = hours since publish
+      </div>
+    </div>
+
+    <hr>
+
+    <div class="section">
+      <div class="section-title">Sample input articles</div>
+      <div id="all-articles-list" style="font-size:11px;color:var(--text2);line-height:1.9"></div>
+    </div>
+
+  </aside>
+
+</div><!-- end .layout -->
+
+<script>
+  /* ════════════════════════════════════════════════
+     DATA — sample articles
+  ════════════════════════════════════════════════ */
+  const CAT_STYLES = {
+    tech:     { bg:'#e6f1fb', fg:'#0c447c' },
+    sports:   { bg:'#e1f5ee', fg:'#085041' },
+    politics: { bg:'#faece7', fg:'#712b13' },
+    science:  { bg:'#eeedfe', fg:'#3c3489' },
+    finance:  { bg:'#faeeda', fg:'#633806' },
+    health:   { bg:'#fbeaf0', fg:'#72243e' },
+  };
+
+  // User preferences per category (0–1)
+  let userPrefs = { tech:0.9, sports:0.6, politics:0.5, science:0.85, finance:0.4, health:0.7 };
+
+  // Score weights (auto-normalized)
+  let W = { rel:0.5, pop:0.3, rec:0.2 };
+
+  // Article corpus
+  const SEED_ARTICLES = [
+    { id:1,  title:'AI surpasses human benchmark on reasoning tasks',     category:'tech',     hoursAgo:2,  popularity:0.92, liked:false },
+    { id:2,  title:'Champions League final ends in dramatic penalty shootout', category:'sports', hoursAgo:1, popularity:0.88, liked:false },
+    { id:3,  title:'Senate passes landmark climate legislation',           category:'politics', hoursAgo:5,  popularity:0.75, liked:false },
+    { id:4,  title:'CRISPR therapy shows 90% success in clinical trial',  category:'science',  hoursAgo:3,  popularity:0.85, liked:false },
+    { id:5,  title:'Fed raises rates amid inflation concerns',             category:'finance',  hoursAgo:8,  popularity:0.70, liked:false },
+    { id:6,  title:'New study links sleep patterns to Alzheimer risk',     category:'health',   hoursAgo:6,  popularity:0.78, liked:false },
+    { id:7,  title:'Quantum chip achieves record coherence time',          category:'tech',     hoursAgo:12, popularity:0.65, liked:false },
+    { id:8,  title:'NBA draft lottery results shock analysts',             category:'sports',   hoursAgo:4,  popularity:0.80, liked:false },
+    { id:9,  title:'EU finalizes AI regulation framework',                 category:'politics', hoursAgo:10, popularity:0.72, liked:false },
+    { id:10, title:'Mars mission discovers evidence of ancient water flow',category:'science',  hoursAgo:7,  popularity:0.95, liked:false },
+    { id:11, title:'Major bank reports record quarterly profits',          category:'finance',  hoursAgo:9,  popularity:0.60, liked:false },
+    { id:12, title:'Breakthrough in mRNA cancer vaccine trials',           category:'health',   hoursAgo:2,  popularity:0.90, liked:false },
+  ];
+
+  let articles = JSON.parse(JSON.stringify(SEED_ARTICLES));
+  let artIdCounter = 20;
+  let logLines = [];
+  let timingChart = null;
+
+  /* ════════════════════════════════════════════════
+     LOGGING
+  ════════════════════════════════════════════════ */
+  function log(msg, cls = '') {
+    const t = new Date().toLocaleTimeString('en-US', { hour12: false });
+    logLines.push(`<span class="log-${cls || 'info'}">${t} › ${msg}</span>`);
+    const box = document.getElementById('exec-log');
+    box.innerHTML = logLines.slice(-60).join('\n');
+    box.scrollTop = box.scrollHeight;
+  }
+  function clearLog() { logLines = []; document.getElementById('exec-log').innerHTML = ''; }
+
+  /* ════════════════════════════════════════════════
+     SCORING
+  ════════════════════════════════════════════════ */
+  const LAMBDA = 0.05;
+
+  function recency(hoursAgo) {
+    // Time-decay: e^(−λt) — newer articles score higher
+    return Math.exp(-LAMBDA * hoursAgo);
+  }
+
+  function computeScore(a) {
+    const rel = userPrefs[a.category] || 0.5;
+    const pop = Math.min(a.popularity + (a.liked ? 0.1 : 0), 1.0);
+    const rec = recency(a.hoursAgo);
+    return W.rel * rel + W.pop * pop + W.rec * rec;
+  }
+
+  /* ════════════════════════════════════════════════
+     MAX-HEAP  — O(n) build, O(log n) insert/extract
+  ════════════════════════════════════════════════ */
+  class MaxHeap {
+    constructor(items) {
+      this.data = items.map(a => ({ ...a, score: computeScore(a) }));
+      this._buildHeap(); // O(n) heapify
+    }
+
+    _buildHeap() {
+      // Start from last non-leaf, sift down each node
+      for (let i = Math.floor(this.data.length / 2) - 1; i >= 0; i--) {
+        this._siftDown(i);
+      }
+    }
+
+    _siftDown(i) {
+      const n = this.data.length;
+      while (true) {
+        let largest = i;
+        const l = 2 * i + 1;
+        const r = 2 * i + 2;
+        if (l < n && this.data[l].score > this.data[largest].score) largest = l;
+        if (r < n && this.data[r].score > this.data[largest].score) largest = r;
+        if (largest === i) break;
+        [this.data[i], this.data[largest]] = [this.data[largest], this.data[i]];
+        i = largest;
+      }
+    }
+
+    _siftUp(i) {
+      while (i > 0) {
+        const parent = Math.floor((i - 1) / 2);
+        if (this.data[parent].score >= this.data[i].score) break;
+        [this.data[i], this.data[parent]] = [this.data[parent], this.data[i]];
+        i = parent;
+      }
+    }
+
+    insert(item) {
+      // O(log n) — push to end, bubble up
+      this.data.push({ ...item, score: computeScore(item) });
+      this._siftUp(this.data.length - 1);
+    }
+
+    extractMax() {
+      // O(log n) — swap root with last, sift down
+      if (!this.data.length) return null;
+      const max = this.data[0];
+      const last = this.data.pop();
+      if (this.data.length) { this.data[0] = last; this._siftDown(0); }
+      return max;
+    }
+
+    topK(k) {
+      // Extract top-K: O(K log n)
+      const copy = new MaxHeap(this.data);
+      const result = [];
+      for (let i = 0; i < k && copy.data.length; i++) result.push(copy.extractMax());
+      return result;
+    }
+  }
+
+  /* ════════════════════════════════════════════════
+     ARRAY SORT  — O(n log n) TimSort
+  ════════════════════════════════════════════════ */
+  function sortTopK(pool, k) {
+    return pool
+      .map(a => ({ ...a, score: computeScore(a) }))
+      .sort((a, b) => b.score - a.score)  // descending sort
+      .slice(0, k);
+  }
+
+  /* ════════════════════════════════════════════════
+     GREEDY SELECTION  — O(K·n), with diversity
+  ════════════════════════════════════════════════ */
+  function greedyTopK(pool, k) {
+    const scored = pool.map(a => ({ ...a, score: computeScore(a) }));
+    const result = [];
+    const used = new Set();
+    const catCount = {};
+
+    for (let i = 0; i < k; i++) {
+      let best = null, bestScore = -Infinity;
+
+      for (const a of scored) {
+        if (used.has(a.id)) continue;
+        // Diversity penalty: if category already has 2+ articles, reduce score by 30%
+        const penalty = (catCount[a.category] || 0) >= 2 ? 0.7 : 1.0;
+        const adjusted = a.score * penalty;
+        if (adjusted > bestScore) { bestScore = adjusted; best = a; }
+      }
+
+      if (!best) break;
+      result.push(best);
+      used.add(best.id);
+      catCount[best.category] = (catCount[best.category] || 0) + 1;
+    }
+    return result;
+  }
+
+  /* ════════════════════════════════════════════════
+     MAIN RERANK DISPATCHER
+  ════════════════════════════════════════════════ */
+  let currentRanked = [];
+  let currentHeap = null;
+
+  function rerank() {
+    const k     = parseInt(document.getElementById('k-slider').value);
+    const cat   = document.getElementById('cat-filter').value;
+    const algo  = document.getElementById('algo-select').value;
+
+    // Filter pool by category
+    let pool = cat === 'all' ? articles : articles.filter(a => a.category === cat);
+
+    const t0 = performance.now();
+
+    if (algo === 'heap') {
+      currentHeap = new MaxHeap(pool);
+      currentRanked = currentHeap.topK(k);
+      const ms = (performance.now() - t0).toFixed(3);
+      log(`Heap: built in O(n), extracted top-${k} in O(K log n) — ${ms}ms`, 'ok');
+    } else if (algo === 'sort') {
+      currentRanked = sortTopK(pool, k);
+      const ms = (performance.now() - t0).toFixed(3);
+      log(`Sort: O(n log n) full sort, sliced top-${k} — ${ms}ms`, 'info');
+    } else {
+      currentRanked = greedyTopK(pool, k);
+      const ms = (performance.now() - t0).toFixed(3);
+      log(`Greedy: O(K·n) diverse selection, top-${k} with diversity penalty — ${ms}ms`, 'info');
+    }
+
+    renderFeed();
+    renderHeap(pool);
+    renderMetrics(pool, k);
+    renderAllArticlesSidebar();
+  }
+
+  /* ════════════════════════════════════════════════
+     INJECT NEW ARTICLE (real-time feed update)
+  ════════════════════════════════════════════════ */
+  function injectArticle() {
+    const cats = Object.keys(CAT_STYLES);
+    const cat  = cats[Math.floor(Math.random() * cats.length)];
+    const newArt = {
+      id:         ++artIdCounter,
+      title:      `Breaking: new ${cat} story just arrived (id ${artIdCounter})`,
+      category:   cat,
+      hoursAgo:   0.1,
+      popularity: +(0.5 + Math.random() * 0.45).toFixed(2),
+      liked:      false,
+    };
+    articles.push(newArt);
+
+    if (document.getElementById('algo-select').value === 'heap' && currentHeap) {
+      // O(log n) heap insert — no full rebuild needed
+      currentHeap.insert(newArt);
+      log(`Real-time inject: article ${newArt.id} "${newArt.title.slice(0,40)}…" — heap insert O(log n)`, 'warn');
+    } else {
+      log(`Real-time inject: article ${newArt.id} "${newArt.title.slice(0,40)}…"`, 'warn');
+    }
+    rerank();
+  }
+
+  /* ════════════════════════════════════════════════
+     LIKE / INTERACT
+  ════════════════════════════════════════════════ */
+  function likeArticle(id) {
+    const a = articles.find(x => x.id === id);
+    if (!a) return;
+    a.liked = !a.liked;
+    log(`User ${a.liked ? 'liked' : 'unliked'} article ${id}: popularity ${a.liked ? '+10%' : 'restored'}`, 'warn');
+    rerank();
+  }
+
+  /* ════════════════════════════════════════════════
+     RESET
+  ════════════════════════════════════════════════ */
+  function resetAll() {
+    articles = JSON.parse(JSON.stringify(SEED_ARTICLES));
+    artIdCounter = 20;
+    clearLog();
+    log('System reset to initial state.', 'ok');
+    rerank();
+  }
+
+  /* ════════════════════════════════════════════════
+     WEIGHT UPDATE  (auto-normalize to sum = 1)
+  ════════════════════════════════════════════════ */
+  function updateWeights() {
+    const r  = parseFloat(document.getElementById('w-rel').value);
+    const p  = parseFloat(document.getElementById('w-pop').value);
+    const rc = parseFloat(document.getElementById('w-rec').value);
+    const total = r + p + rc || 1;
+    W = { rel: r/total, pop: p/total, rec: rc/total };
+    document.getElementById('w-rel-out').textContent = W.rel.toFixed(2);
+    document.getElementById('w-pop-out').textContent = W.pop.toFixed(2);
+    document.getElementById('w-rec-out').textContent = W.rec.toFixed(2);
+    log(`Weights updated → rel:${W.rel.toFixed(2)} pop:${W.pop.toFixed(2)} rec:${W.rec.toFixed(2)}`, 'info');
+    rerank();
+  }
+
+  function onAlgoChange() {
+    const algo = document.getElementById('algo-select').value;
+    const labels = { heap:'Max-Heap active', sort:'Array Sort active', greedy:'Greedy active' };
+    document.getElementById('algo-badge').textContent = labels[algo];
+    rerank();
+  }
+
+  /* ════════════════════════════════════════════════
+     RENDER — FEED
+  ════════════════════════════════════════════════ */
+  function renderFeed() {
+    const list = document.getElementById('article-list');
+    list.innerHTML = '';
+    currentRanked.forEach((a, i) => {
+      const st   = CAT_STYLES[a.category] || { bg:'#eee', fg:'#333' };
+      const pct  = Math.round(a.score * 100);
+      const isTop = i === 0;
+      const card = document.createElement('div');
+      card.className = `article-card${isTop ? ' rank-1' : ''}`;
+      card.innerHTML = `
+        <div class="rank-num${isTop ? ' top' : ''}">${i + 1}</div>
+        <div>
+          <div class="art-title">${a.title}</div>
+          <div class="art-meta">
+            <span class="cat-badge" style="background:${st.bg};color:${st.fg}">${a.category}</span>
+            <span>${a.hoursAgo}h ago</span>
+            <span>pop: ${Math.round(a.popularity * 100)}%</span>
+            <span>rel: ${Math.round((userPrefs[a.category] || 0.5) * 100)}%</span>
+            <span>rec: ${(recency(a.hoursAgo) * 100).toFixed(0)}%</span>
+          </div>
+        </div>
+        <div class="score-wrap">
+          <div class="score-num">${pct}</div>
+          <div class="score-bar-bg">
+            <div class="score-bar-fill${isTop ? ' top' : ''}" style="width:${pct}%"></div>
+          </div>
+          <button class="like-btn${a.liked ? ' liked' : ''}" onclick="likeArticle(${a.id})">
+            ${a.liked ? '♥ liked' : '♡ like'}
+          </button>
+        </div>`;
+      list.appendChild(card);
+    });
+  }
+
+  /* ════════════════════════════════════════════════
+     RENDER — HEAP VIEW
+  ════════════════════════════════════════════════ */
+  function renderHeap(pool) {
+    const heap = new MaxHeap(pool.slice(0, 12));
+    const grid = document.getElementById('heap-grid');
+    grid.innerHTML = '';
+    heap.data.forEach((a, i) => {
+      const parent = i > 0 ? Math.floor((i - 1) / 2) : null;
+      const node = document.createElement('div');
+      node.className = `heap-node${i === 0 ? ' root' : ''}`;
+      node.innerHTML = `
+        <div class="hn-idx">idx ${i}${parent !== null ? ' · parent[' + parent + ']' : ' · ROOT'}</div>
+        <div class="hn-title" title="${a.title}">${a.title.length > 30 ? a.title.slice(0,30)+'…' : a.title}</div>
+        <div class="hn-score">${(a.score * 100).toFixed(1)}</div>`;
+      grid.appendChild(node);
+    });
+  }
+
+  /* ════════════════════════════════════════════════
+     RENDER — METRICS
+  ════════════════════════════════════════════════ */
+  function renderMetrics(pool, k) {
+    const scored = pool.map(a => ({ ...a, score: computeScore(a) }));
+    const avg = scored.reduce((s, a) => s + a.score, 0) / (scored.length || 1);
+    const liked = articles.filter(a => a.liked).length;
+    document.getElementById('metrics-grid').innerHTML = `
+      <div class="metric-card"><div class="metric-num">${pool.length}</div><div class="metric-lbl">Pool size</div></div>
+      <div class="metric-card"><div class="metric-num">${k}</div><div class="metric-lbl">Top-K</div></div>
+      <div class="metric-card"><div class="metric-num">${(avg * 100).toFixed(0)}</div><div class="metric-lbl">Avg score</div></div>
+      <div class="metric-card"><div class="metric-num">${liked}</div><div class="metric-lbl">User likes</div></div>`;
+  }
+
+  /* ════════════════════════════════════════════════
+     RENDER — PREFERENCE SLIDERS
+  ════════════════════════════════════════════════ */
+  function renderPrefSliders() {
+    const wrap = document.getElementById('pref-sliders');
+    wrap.innerHTML = '';
+    for (const [cat, val] of Object.entries(userPrefs)) {
+      const st = CAT_STYLES[cat] || { bg:'#eee', fg:'#333' };
+      const row = document.createElement('div');
+      row.className = 'pref-row';
+      row.innerHTML = `
+        <span class="pref-label">
+          <span class="cat-badge" style="background:${st.bg};color:${st.fg};font-size:10px;padding:1px 5px;border-radius:20px">${cat}</span>
+        </span>
+        <input type="range" min="0" max="1" step="0.05" value="${val}"
+               oninput="updatePref('${cat}', this.value)">
+        <span class="val-badge" id="pref-${cat}-val">${val.toFixed(2)}</span>`;
+      wrap.appendChild(row);
+    }
+  }
+
+  function updatePref(cat, val) {
+    userPrefs[cat] = parseFloat(val);
+    document.getElementById(`pref-${cat}-val`).textContent = parseFloat(val).toFixed(2);
+    log(`User pref: ${cat} → ${parseFloat(val).toFixed(2)}`, 'warn');
+    rerank();
+  }
+
+  /* ════════════════════════════════════════════════
+     RENDER — ALL ARTICLES (right sidebar)
+  ════════════════════════════════════════════════ */
+  function renderAllArticlesSidebar() {
+    const el = document.getElementById('all-articles-list');
+    el.innerHTML = articles.map(a => {
+      const st = CAT_STYLES[a.category] || { bg:'#eee', fg:'#333' };
+      return `<div style="padding:3px 0;border-bottom:0.5px solid var(--border);display:flex;gap:5px;align-items:flex-start">
+        <span class="cat-badge" style="background:${st.bg};color:${st.fg};font-size:9px;padding:1px 4px;border-radius:3px;margin-top:2px;flex-shrink:0">${a.id}</span>
+        <span>${a.title}</span>
+      </div>`;
+    }).join('');
+  }
+
+  /* ════════════════════════════════════════════════
+     RENDER — TIMING CHART (complexity view)
+  ════════════════════════════════════════════════ */
+  function renderTimingChart() {
+    if (timingChart) { timingChart.destroy(); timingChart = null; }
+    const sizes = [100, 500, 1000, 5000, 10000];
+    const K = 10;
+    // Simulated timing based on theoretical complexity
+    const heapMs   = sizes.map(n => +(n * 0.001 + K * Math.log2(n) * 0.002).toFixed(2));
+    const sortMs   = sizes.map(n => +(n * Math.log2(n) * 0.003).toFixed(2));
+    const greedyMs = sizes.map(n => +(K * n * 0.001).toFixed(2));
+
+    timingChart = new Chart(document.getElementById('timing-chart'), {
+      type: 'bar',
+      data: {
+        labels: sizes.map(s => s.toLocaleString()),
+        datasets: [
+          { label: 'Heap',   data: heapMs,   backgroundColor: '#378ADD' },
+          { label: 'Sort',   data: sortMs,   backgroundColor: '#1D9E75' },
+          { label: 'Greedy', data: greedyMs, backgroundColor: '#EF9F27' },
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { font: { size: 11 } }, grid: { display: false } },
+          y: {
+            ticks: { font: { size: 11 }, callback: v => v + 'ms' },
+            title: { display: true, text: 'Time (ms)', font: { size: 11 } }
+          }
+        }
+      }
+    });
+  }
+
+  /* ════════════════════════════════════════════════
+     TAB SWITCHER
+  ════════════════════════════════════════════════ */
+  function switchView(name, idx) {
+    document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('view-' + name).classList.add('active');
+    document.querySelectorAll('.tab')[idx].classList.add('active');
+    if (name === 'complexity') renderTimingChart();
+  }
+
+  /* ════════════════════════════════════════════════
+     INIT
+  ════════════════════════════════════════════════ */
+  log('System initialized — MaxHeap, Sort, Greedy engines ready.', 'ok');
+  log('Scoring: finalScore = 0.5×relevance + 0.3×popularity + 0.2×e^(−λt)', 'info');
+  log('Time decay: λ = 0.05, t = hours since publish', 'info');
+  renderPrefSliders();
+  rerank();
+</script>
+</body>
+</html>
